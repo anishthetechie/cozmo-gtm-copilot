@@ -1,0 +1,63 @@
+// Cozmo GTM Copilot — Prisma schema.
+// Prospect pool (US restoration franchises + P&C insurance carriers) +
+// outreach drafts + lightweight pipeline state.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ProspectType {
+  RESTORATION_FRANCHISE
+  INSURANCE_CARRIER
+}
+
+enum PipelineStatus {
+  NEW            // surfaced by the agent
+  CONTACTED      // initial outbound sent
+  REPLIED        // prospect replied
+  DEMO_SCHEDULED // booked a Cozmo demo
+  CLOSED_WON     // signed contract
+  CLOSED_LOST    // disqualified or passed
+}
+
+model Prospect {
+  id            String       @id @default(cuid())
+  name          String
+  type          ProspectType
+  oneLiner      String
+  summary       String       @db.Text
+  locations     String[]
+  size          String       // e.g. "~2,200 franchise units", "$32B annual premiums"
+  publicSignals String[]
+  cozmoFitHooks String[]
+  website       String?
+
+  status PipelineStatus @default(NEW)
+  notes  String?        @db.Text
+
+  outreachDrafts OutreachDraft[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OutreachDraft {
+  id         String   @id @default(cuid())
+  prospectId String
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+
+  query   String @db.Text
+  subject String
+  body    String @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([prospectId])
+}
